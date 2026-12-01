@@ -6,6 +6,10 @@
     <ProjectReference Include="..\CoordinateTransformers\CoordinateTransformers.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Wacton.Unicolour" Version="8.0.0" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

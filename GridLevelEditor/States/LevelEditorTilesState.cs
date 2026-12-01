@@ -11,14 +11,12 @@ public class LevelEditorTilesState(LevelEditor levelEditor) : LevelEditorState(l
 
   public override void EnterState()
   {
-    _levelEditor.Gd.DrawLevelExtras += _levelEditor.DrawHovered;
-    _levelEditor.Gd.DrawLevelExtras += _levelEditor.DrawSelected;
+    _levelEditor.GridRenderer.DrawLevelExtras += _levelEditor.DrawSelected;
   }
 
   public override void ExitState()
   {
-    _levelEditor.Gd.DrawLevelExtras -= _levelEditor.DrawHovered;
-    _levelEditor.Gd.DrawLevelExtras -= _levelEditor.DrawSelected;
+    _levelEditor.GridRenderer.DrawLevelExtras -= _levelEditor.DrawSelected;
   }
 
   public override void HandleHoveredTile() { }
@@ -39,15 +37,16 @@ public class LevelEditorTilesState(LevelEditor levelEditor) : LevelEditorState(l
 
   public override void HandleMouseClicks(bool left, bool right)
   {
-    if (left && _levelEditor.HoveredTile != null)
+    GridTile? hoveredTile = _levelEditor.HoverRenderer.HoveredTile;
+    if (left && hoveredTile != null)
     {
-      if (_levelEditor.SelectedTiles.Contains(_levelEditor.HoveredTile))
+      if (_levelEditor.SelectedTiles.Contains(hoveredTile))
       {
-        _levelEditor.SelectedTiles.Remove(_levelEditor.HoveredTile);
+        _levelEditor.SelectedTiles.Remove(hoveredTile);
       }
       else
       {
-        _levelEditor.SelectedTiles.Add(_levelEditor.HoveredTile);
+        _levelEditor.SelectedTiles.Add(hoveredTile);
       }
     }
   }

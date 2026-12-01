@@ -1,6 +1,6 @@
 using System.Numerics;
 using Raylib_cs;
-using RaylibExt;
+using Wacton.Unicolour;
 
 namespace GridRenderer;
 
@@ -12,79 +12,79 @@ public class LevelMeshRenderer(GridRendererRaylib gridRenderer)
 
   public void Recalculate()
   {
-    // TODO: Moar comments here bitte
     // TODO: Add level awareness; different caches for each level
+
+    // Get the corners of the bottom floor, and apply transformers
     Vector2[] corners = _gridRenderer.ApplyTransformers(_gridRenderer.GetCorners(0), 0);
     _cacheBackgroundSpacingCorners.Clear();
 
-    Vector2 spacingOffsetV = _gridRenderer.Transformer.Apply(new Vector2(0, _gridRenderer.LayoutSettings.GridSpacingPx));
+    // Offsets between tiles in screen-space;
+    //  V: when gridspace Y moves 1, how much does screenspace move
+    //  H: same but for X
     Vector2 tileOffsetV = _gridRenderer.Transformer.Apply(new Vector2(0, _gridRenderer.LayoutSettings.GridTileSize));
-    Vector2 spacingOffsetH = _gridRenderer.Transformer.Apply(new Vector2(_gridRenderer.LayoutSettings.GridSpacingPx, 0));
     Vector2 tileOffsetH = _gridRenderer.Transformer.Apply(new Vector2(_gridRenderer.LayoutSettings.GridTileSize, 0));
 
-    // Initial corners for Vertical
-    Vector2[] crn = [corners[0], corners[1],
-      corners[1] + spacingOffsetV / 2,
+    Vector2 spacingOffsetV = _gridRenderer.Transformer.Apply(new Vector2(0, _gridRenderer.LayoutSettings.GridSpacingPx));
+    Vector2 spacingOffsetH = _gridRenderer.Transformer.Apply(new Vector2(_gridRenderer.LayoutSettings.GridSpacingPx, 0));
+
+    // Create corners for initial vertical & horizontal bar
+    Vector2[] verticalBarCorners = [
+      corners[0], corners[1],
+      corners[1] + spacingOffsetV / 2, // Outer borders are half-thickness
       corners[0] + spacingOffsetV / 2
     ];
 
-    _cacheBackgroundSpacingCorners.Add([.. crn.Reverse()]);
-
-    for (int i = 0; i < 2; i++) crn[i] -= spacingOffsetV / 2;
-
-    for (int y = 0; y < _gridRenderer.Grid.Height; y++)
-    {
-      // Move all corners one step
-      for (int i = 0; i < 4; i++) crn[i] += tileOffsetV + spacingOffsetV;
-      // Decrease the distance between corners for the last line
-      if (y == _gridRenderer.Grid.Height - 1)
-      {
-        for (int i = 2; i < 4; i++) crn[i] -= spacingOffsetV / 2;
-      }
-
-      _cacheBackgroundSpacingCorners.Add([.. crn.Reverse()]);
-    }
-
-    crn = [
+    Vector2[] horizontalBarCorners = [
+      corners[3],
       corners[0],
       corners[0] + spacingOffsetH / 2,
       corners[3] + spacingOffsetH / 2,
-      corners[3]
     ];
 
-    _cacheBackgroundSpacingCorners.Add([.. crn.Reverse()]);
-    crn[0] -= spacingOffsetH / 2;
-    crn[3] -= spacingOffsetH / 2;
+    CalculateBars(verticalBarCorners, _gridRenderer.Grid.Height, tileOffsetV, spacingOffsetV);
+    CalculateBars(horizontalBarCorners, _gridRenderer.Grid.Width, tileOffsetH, spacingOffsetH);
+  }
 
-    for (int x = 0; x < _gridRenderer.Grid.Width; x++)
+  private void CalculateBars(Vector2[] corners, int numberOfTiles, Vector2 tileOffsetV, Vector2 spacingOffsetV)
+  {
+    // First bar; add before loop because bars = numberOfTiles + 1
+    _cacheBackgroundSpacingCorners.Add([.. corners.Reverse()]);
+
+    // Move the first two corners one half-spacing "up"/back
+    // Because the rest of the bars are full-size
+    for (int i = 0; i < 2; i++) corners[i] -= spacingOffsetV / 2;
+
+    for (int y = 0; y < numberOfTiles; y++)
     {
-      // Move all corners one step
-      for (int i = 0; i < 4; i++) crn[i] += tileOffsetH + spacingOffsetH;
+      // Move all corners one step forward
+      for (int i = 0; i < 4; i++) corners[i] += tileOffsetV + spacingOffsetV;
+
       // Decrease the distance between corners for the last line
-      if (x == _gridRenderer.Grid.Width - 1)
+      // Because the last bar needs to be half-size
+      if (y == _gridRenderer.Grid.Height - 1)
       {
-        crn[1] -= spacingOffsetH / 2;
-        crn[2] -= spacingOffsetH / 2;
+        for (int i = 2; i < 4; i++) corners[i] -= spacingOffsetV / 2;
       }
 
-      _cacheBackgroundSpacingCorners.Add([.. crn.Reverse()]);
+      _cacheBackgroundSpacingCorners.Add([.. corners.Reverse()]);
     }
   }
 
-  public void Draw(Color color, int level)
+  public void Draw(Unicolour color, int levelNum)
   {
-    color = ColorUtil.Brighten(color, 1 + (level * 0.1f));
+    color = ColorUtil.AdjustBrightness(color, 1 + 1 + _gridRenderer.FloorColorLevelDifference * levelNum);
     List<Vector2[]> localCornerGroups = [.. _cacheBackgroundSpacingCorners];
 
+    // Apply the right level offset to all corners of the local corner groups
     for (int i = 0; i < localCornerGroups.Count; i++)
     {
-      localCornerGroups[i] = _gridRenderer.LevelOffsetTransformer.Apply(localCornerGroups[i], level);
+      localCornerGroups[i] = _gridRenderer.LevelOffsetTransformer.Apply(localCornerGroups[i], levelNum);
     }
 
+    // Draw all corner groups
     foreach (Vector2[] crn in localCornerGroups)
     {
-      Raylib.DrawTriangleFan(crn, crn.Length, color);
-      // Raylib.DrawCircleV(crn[0], 5, Color.Green);
+      Raylib.DrawTriangleFan(crn, crn.Length, ColorConverter.ToRaylibColor(color));
     }
   }
 

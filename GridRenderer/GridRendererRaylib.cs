@@ -36,19 +36,17 @@ public class GridRendererRaylib
   public ICoordinateTransform OffsetTransformer { get; set; } = new OffsetTransform();
   public ICoordinateTransform LevelOffsetTransformer { get; set; } = new OffsetTransform() { Offset = new Vector2(0, -100) };
 
-  // -- Cached vectors
-  public readonly List<Vector2[]> CacheBackgroundSpacingCorners = [];
-
   public GridRendererRaylib(Grid grid)
   {
     Grid = grid;
     LevelsToDisplay = grid.Levels.Length;
-    FloorColorLevelDifference = 0.25f / grid.Levels.Length;
+    // TODO: Instead of .2 hardcoded, set a target brightness
+    FloorColorLevelDifference = 0.2f / grid.Levels.Length;
 
     TileRenderer = new(this);
     LevelMeshRenderer = new(this);
-  }
 
+  }
 
   public void Recalculate()
   {
@@ -57,7 +55,6 @@ public class GridRendererRaylib
   }
 
   // -- GRID DRAWING
-  // TODO: Extract grid drawing into its own module
 
   #region grid drawing
 
@@ -69,8 +66,8 @@ public class GridRendererRaylib
   {
     for (int levelNum = 0; levelNum < LevelsToDisplay; levelNum++)
     {
-      LevelMeshRenderer.Draw(Color.Green, levelNum);
-      GridLevel currentLevel = Grid.GetLevel(levelNum);
+      LevelMeshRenderer.Draw(theme.LevelMesh, levelNum);
+      GridLevel currentLevel = Grid.Levels[levelNum];
 
       for (int y = 0; y < Grid.Height; y++)
       {
@@ -79,20 +76,17 @@ public class GridRendererRaylib
           if (!includedCoords.Contains((x, y, levelNum)) && includedCoords.Count > 0) continue;
 
           GridTile? tile = currentLevel.Get(x, y);
-          // if (tile != null) TileRenderer.DrawTile(tile, theme);
+          if (tile != null) TileRenderer.DrawTile(tile, theme);
         }
       }
 
       DrawLevelExtras(currentLevel);
-
     }
   }
 
   #endregion
 
   // -- PATHS AND LINE DRAWING
-  // TODO: Extract paths & lines drawing into its own module
-
   #region paths and lines
 
   public void DrawLine(
@@ -121,11 +115,7 @@ public class GridRendererRaylib
   #endregion
 
   // -- COORDINATE MANAGEMENT
-  // TODO: Extract coordinate management into its own module
-
   #region coordinates
-
-
 
   public (int x, int y)? GetCoordFromScreenPoint(Vector2 screenPoint, int level)
   {
@@ -148,7 +138,7 @@ public class GridRendererRaylib
       (int x, int y)? coord = GetCoordFromScreenPoint(screenPoint, levelNum);
       if (coord == null) continue;
 
-      return Grid.GetLevel(levelNum).Get(coord.Value.x, coord.Value.y);
+      return Grid.Levels[levelNum].Get(coord.Value.x, coord.Value.y);
     }
 
     return null;
@@ -157,7 +147,6 @@ public class GridRendererRaylib
   #endregion
 
   // -- TRANSFORMERS
-  // TODO: Extract transformers into its own module
   #region transformers
 
   public Vector2 ApplyTransformers(Vector2 point, int levelNum)
@@ -255,5 +244,4 @@ public class GridRendererRaylib
 
     ((OffsetTransform)OffsetTransformer).Offset = centerpoint - r.Center;
   }
-
 }

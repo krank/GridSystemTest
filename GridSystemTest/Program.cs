@@ -14,10 +14,9 @@ using Wacton.Unicolour;
 NEXT STEPS
 Renderer
  - Completely separate out the Raylib stuff into a RaylibAdapter (that can be switched out)
- - Rendering Graph connections between levels
 
 Grid
- - Graphing connections between levels 
+ - Actors
    (Add Actor interface, where Actor decides if it's able to climb a certain height.
     Evaluate(Vertex from, Vertex to) -> Actor does type checking and checks heights etc
     To be decided when pathfinding, not when graphing! The connection's there!)
@@ -29,11 +28,17 @@ Problems for Future-me
  - Doors; walls that are special (not just blocker)
 */
 
-
-// TODO: Caching of all the various calculated points...?
-
 // TODO: Implement Unicolours everywhere, as part of moving from hardcoded Raylib stuff in the renderer
+// FIXME: Something's gone very wrong with the conversion to raylib colors
 
+/*
+Actor
+  MaxStepHeight (0-1)
+  Size(?)
+Pathfinder
+  FindPath(A-coord > B-coord); gives ordered list of tiles & cost to reach ech tile
+  GetCosts(coord, maxsteps); gives collection of possible target tiles & their lowest costs
+*/
 
 int screenWidth = 1280;
 int screenHeight = 900;
@@ -41,8 +46,21 @@ int screenHeight = 900;
 Raylib.InitWindow(screenWidth, screenHeight, "Title");
 Raylib.SetTargetFPS(60);
 
-// Grid grid = new(5, 6, 6);
-Grid grid = new(2, 2, 1);
+Color c = Color.LightGray;
+// Color c = new(100, 200, 150, 50);
+
+
+
+// Color c3 = ColorConverter.ToRaylibColor(c2);
+
+// Console.WriteLine(c);
+// Console.WriteLine(c2);
+// Console.WriteLine(c3);
+
+// Console.ReadLine();
+
+Grid grid = new(5, 6, 3);
+// Grid grid = new(2, 2, 1);
 
 Camera2D camera = new()
 {
@@ -53,53 +71,54 @@ Camera2D camera = new()
 
 RaylibCameraControl cameraControl = new();
 
-GridRendererRaylib gd = new(grid)
+GridRendererRaylib gridRenderer = new(grid)
 {
   LayoutSettings = new()
   {
     GridTileSize = 64,
     GridSpacing = .5f
   },
-  // Transformer = new IsoTransform() { Ratio = .5f },
-  Transformer = new DummyTransformer(),
+  Transformer = new IsoTransform() { Ratio = .5f },
+  // Transformer = new DummyTransformer(),
   LevelOffsetTransformer = new OffsetTransform() { Offset = new(0, -96f) }
 };
 
-// gd.CenterOnScreen();
-gd.Recalculate();
+gridRenderer.CenterOnScreen();
+gridRenderer.Recalculate();
 
-LevelEditor levelEditor = new(grid, gd);
+HoverRenderer hoverRenderer = new(gridRenderer);
+LevelEditor levelEditor = new(grid, gridRenderer, hoverRenderer);
 
-Color bkg = Color.White;
-
+Unicolour bkg = new("#ff0000");
 Texture2D bkgTexture = GenerateBackground(screenWidth, screenHeight);
 
 while (!Raylib.WindowShouldClose())
 {
   float deltaTime = Raylib.GetFrameTime();
+  Vector2 mPos = Raylib.GetScreenToWorld2D(Raylib.GetMousePosition(), camera);
 
   cameraControl.Update(ref camera, deltaTime);
 
-  if (Raylib.GetMouseWheelMove() > 0) gd.LevelsToDisplay++;
-  if (Raylib.GetMouseWheelMove() < 0) gd.LevelsToDisplay--;
-
-  Vector2 mPos = Raylib.GetScreenToWorld2D(Raylib.GetMousePosition(), camera);
+  if (Raylib.GetMouseWheelMove() > 0) gridRenderer.LevelsToDisplay++;
+  if (Raylib.GetMouseWheelMove() < 0) gridRenderer.LevelsToDisplay--;
 
   if (Raylib.IsKeyPressed(KeyboardKey.E))
     levelEditor.Enabled = !levelEditor.Enabled;
 
   levelEditor.Update(mPos);
+  hoverRenderer.Update(mPos);
+  //TODO: Separate hover handling from hover rendering?
+
+  gridRenderer.GetTileFromScreenPoint(mPos);
 
   // -- DRAWING
 
   Raylib.BeginDrawing();
-  Raylib.ClearBackground(bkg);
-  Raylib.DrawTexture(bkgTexture, 0, 0, Color.White);
-
-
+  Raylib.ClearBackground(ColorConverter.ToRaylibColor(bkg));
+  // Raylib.DrawTexture(bkgTexture, 0, 0, Color.White);
 
   Raylib.BeginMode2D(camera);
-  gd.DrawGrid();
+  gridRenderer.DrawGrid();
 
   levelEditor.Draw();
 

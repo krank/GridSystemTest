@@ -7,6 +7,7 @@ using RaylibExt;
 using GridRenderer;
 using GGC = GridGraphConverter;
 using GridLevelEditor.States;
+using Wacton.Unicolour;
 
 namespace GridLevelEditor;
 
@@ -22,8 +23,8 @@ public class LevelEditor
     set
     {
       _enabled = value;
-      if (_enabled) Gd.DrawLevelExtras += DrawGraph;
-      else Gd.DrawLevelExtras -= DrawGraph;
+      if (_enabled) GridRenderer.DrawLevelExtras += DrawGraph;
+      else GridRenderer.DrawLevelExtras -= DrawGraph;
     }
   }
 
@@ -40,12 +41,11 @@ public class LevelEditor
     }
   }
   private WeightedGraph<GridTile>? _graph;
-  public GridRendererRaylib Gd { get; private set; }
-  private TileRenderer _tileRenderer;
+  public GridRendererRaylib GridRenderer { get; private set; }
+  private readonly TileRenderer _tileRenderer;
+  public HoverRenderer HoverRenderer { get; private set; }
 
   public bool DisplayGraph { get; private set; } = false;
-
-  public GridTile? HoveredTile { get; private set; }
 
   public Vector2 MousePosition { get; private set; }
 
@@ -53,37 +53,34 @@ public class LevelEditor
 
   public HashSet<GridTile> SelectedTiles { get; } = [];
 
-  public GridColorTheme ThemeHovered { get; private set; } = new()
-  {
-    Background = Color.Blank,
-    Wall = Color.Blank,
-    Tile = new(0, 0, 255, 16)
-  };
   public GridColorTheme ThemeMarked { get; private set; } = new()
   {
-    Background = Color.Blank,
-    Wall = Color.Blank,
-    Tile = new(255, 0, 0, 100)
+    LevelMesh = new(ColourSpace.Rgb255, 0, 0, 0, 0),
+    Wall = new(ColourSpace.Rgb255, 0, 0, 0, 0),
+    Tile = new(ColourSpace.Rgb255, 255, 0, 0, .4)
   };
 
   public LevelEditorState CurrentState
   {
-    private get => field;
+    private get;
     set
     {
-      if (field != null) field.ExitState();
+      field?.ExitState();
       field = value;
       field.EnterState();
     }
   }
 
-  public LevelEditor(Grid grid, GridRendererRaylib gd)
+  public LevelEditor(Grid grid, GridRendererRaylib gridRenderer, HoverRenderer hoverRenderer)
   {
     Grid = grid;
-    Gd = gd;
-    _tileRenderer = Gd.TileRenderer;
+    GridRenderer = gridRenderer;
+    _tileRenderer = GridRenderer.TileRenderer;
+    HoverRenderer = hoverRenderer;
+
     levelEditorData = new(this);
 
+    // Initialize states
     _states = new()
     {
       {State.Walls, new LevelEditorWallState(this)},
@@ -99,8 +96,7 @@ public class LevelEditor
 
     MousePosition = mPos;
 
-    HoveredTile = Gd.GetTileFromScreenPoint(mPos);
-    if (HoveredTile != null) CurrentState.HandleHoveredTile();
+    if (HoverRenderer.HoveredTile != null) CurrentState.HandleHoveredTile();
 
     CurrentState.HandleMouseClicks(
       Raylib.IsMouseButtonPressed(MouseButton.Left),
@@ -147,6 +143,7 @@ public class LevelEditor
     CurrentState.Draw();
   }
 
+  // TODO: Separate "selection" mechanic into its own module
   public void DrawSelected(GridLevel level)
   {
     foreach (GridTile tile in SelectedTiles)
@@ -154,14 +151,6 @@ public class LevelEditor
       if (tile.GridLevel != level) continue;
       _tileRenderer.DrawTile(tile, ThemeMarked, alwaysDrawFloor: true);
     }
-  }
-
-  public void DrawHovered(GridLevel level)
-  {
-    if (HoveredTile == null) return;
-    if (HoveredTile.GridLevel != level) return;
-
-    _tileRenderer.DrawTile(HoveredTile, ThemeHovered, alwaysDrawFloor: true);
   }
 
   private void DrawGraph(GridLevel level) // TODO: Separate graph drawing into its own module
@@ -172,6 +161,9 @@ public class LevelEditor
 
     foreach (WeightedEdge<GridTile> edge in edges)
     {
+      if (edge.From.Value.GridLevel == null) continue;
+      if (edge.To.Value.GridLevel == null) continue;
+
       if (edge.From.Value.GridLevel != level
         && edge.To.Value.GridLevel != level
       )
@@ -184,7 +176,7 @@ public class LevelEditor
         (edge.To.Value.X, edge.To.Value.Y, edge.To.Value.GridLevel.LevelNum)
       ];
 
-      Gd.DrawLine(coords, Color.Blue, 3, (from, to, thickness, color) =>
+      GridRenderer.DrawLine(coords, Color.Blue, 3, (from, to, thickness, color) =>
       {
         Lines.DrawArrow([from, to], thickness, color, legLength: 5);
         Lines.DrawLineLabel(from, to, Color.Black, edge.Weight + "", Raylib.GetFontDefault().BaseSize);

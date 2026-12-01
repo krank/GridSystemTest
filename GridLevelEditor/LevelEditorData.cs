@@ -23,7 +23,7 @@ public class LevelEditorData(LevelEditor levelEditor)
       Grid? newGrid = JsonSerializer.Deserialize<Grid>(json);
       if (newGrid != null)
       {
-        _levelEditor.Gd.Grid = newGrid;
+        _levelEditor.GridRenderer.Grid = newGrid;
         // _graph = GGC.GridGraphConverter.ConvertGridToGraph(Grid.GetLevel(0));
         Debug.Print("Loaded");
       }

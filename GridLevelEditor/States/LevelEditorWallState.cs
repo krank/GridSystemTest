@@ -15,47 +15,48 @@ public class LevelEditorWallState(LevelEditor levelEditor) : LevelEditorState(le
 
   public void DrawHoveredWalls(GridLevel level)
   {
-    if (_levelEditor.HoveredTile == null) return;
-    if (_levelEditor.HoveredTile.GridLevel != level) return;
+    GridTile? hoveredTile = _levelEditor.HoverRenderer.HoveredTile;
+
+    if (hoveredTile == null) return;
+    if (hoveredTile.GridLevel != level) return;
 
     bool[] walls = new bool[4];
     walls[(int)_localDirection] = true;
     if (_hoveredTileCorners != null)
     {
       // TODO: Get rid of specifying color as raylib format
-      _levelEditor.Gd.TileRenderer.DrawWalls(walls, _hoveredTileCorners, Color.Blue);
+      _levelEditor.GridRenderer.TileRenderer.DrawWalls(walls, _hoveredTileCorners, Color.Blue);
     }
   }
 
   public override void EnterState()
   {
-    _levelEditor.Gd.DrawLevelExtras += _levelEditor.DrawHovered;
-    _levelEditor.Gd.DrawLevelExtras += DrawHoveredWalls;
+    _levelEditor.GridRenderer.DrawLevelExtras += DrawHoveredWalls;
   }
 
   public override void ExitState()
   {
-    _levelEditor.Gd.DrawLevelExtras -= _levelEditor.DrawHovered;
-    _levelEditor.Gd.DrawLevelExtras -= DrawHoveredWalls;
+    _levelEditor.GridRenderer.DrawLevelExtras -= DrawHoveredWalls;
   }
 
   public override void HandleHoveredTile()
   {
-    if (_levelEditor.HoveredTile == null) return;
-    _hoveredTileCorners = _levelEditor.Gd.LayoutSettings.GetTileCorners(_levelEditor.HoveredTile);
+    GridTile? hoveredTile = _levelEditor.HoverRenderer.HoveredTile;
+    if (hoveredTile == null || hoveredTile.GridLevel == null) return;
+    _hoveredTileCorners = _levelEditor.GridRenderer.LayoutSettings.GetTileCorners(hoveredTile);
 
-    _hoveredTileCorners = _levelEditor.Gd.ApplyTransformers(_hoveredTileCorners, _levelEditor.HoveredTile.GridLevel.LevelNum);
+    _hoveredTileCorners = _levelEditor.GridRenderer.ApplyTransformers(_hoveredTileCorners, hoveredTile.GridLevel.LevelNum);
 
     if (_hoveredTileCorners != null)
     {
       // Get raw (untransformed) center-coords
-      Vector2 centerPxCoords = _levelEditor.Gd.LayoutSettings.GetTileCenterPxCoords(
-          (_levelEditor.HoveredTile.X, _levelEditor.HoveredTile.Y, 0)
+      Vector2 centerPxCoords = _levelEditor.GridRenderer.LayoutSettings.GetTileCenterPxCoords(
+          (hoveredTile.X, hoveredTile.Y, 0)
         );
       // Untransform mouse position to get it into the same frame of reference
-      Vector2 mPos = _levelEditor.Gd.ReverseTransformers(_levelEditor.MousePosition, _levelEditor.HoveredTile.GridLevel.LevelNum);
+      Vector2 mPos = _levelEditor.GridRenderer.ReverseTransformers(_levelEditor.MousePosition, hoveredTile.GridLevel.LevelNum);
 
-      _localDirection = _levelEditor.Gd.GetLocalTileDirectionOfScreenPoint(
+      _localDirection = _levelEditor.GridRenderer.GetLocalTileDirectionOfScreenPoint(
         centerPxCoords,
         mPos
       );
@@ -69,9 +70,12 @@ public class LevelEditorWallState(LevelEditor levelEditor) : LevelEditorState(le
 
   public override void HandleMouseClicks(bool left, bool right)
   {
+    GridTile? hoveredTile = _levelEditor.HoverRenderer.HoveredTile;
+    if (hoveredTile == null) return;
+
     if (left)
     {
-      _levelEditor.HoveredTile?.Blocking[(int)_localDirection] = !_levelEditor.HoveredTile.Blocking[(int)_localDirection];
+      hoveredTile?.Blocking[(int)_localDirection] = !hoveredTile.Blocking[(int)_localDirection];
       _levelEditor.Dirty = true;
     }
   }

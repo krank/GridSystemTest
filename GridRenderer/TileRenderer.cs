@@ -2,6 +2,7 @@ using System.Numerics;
 using GridSystem;
 using Raylib_cs;
 using RaylibExt;
+using Wacton.Unicolour;
 
 namespace GridRenderer;
 
@@ -18,10 +19,13 @@ public class TileRenderer(GridRendererRaylib gridRenderer)
     Vector2[] corners = _gridRenderer.LayoutSettings.GetTileCorners(tile);
     corners = _gridRenderer.ApplyTransformers(corners, tile.GridLevel.LevelNum);
 
+    // TODO: Precalculate different brightnesses?
     // TODO: Change order of blocker/directions to be counterclockwise, to avoid needing to reverse?
     if (tile.HasFloor || alwaysDrawFloor)
     {
-      Raylib.DrawTriangleFan([.. corners.Reverse()], 4, ColorUtil.Brighten(theme.Tile, 1 + _gridRenderer.FloorColorLevelDifference * tile.GridLevel.LevelNum));
+      Unicolour c = theme.Tile;
+      c = ColorUtil.AdjustBrightness(theme.Tile, 1 + _gridRenderer.FloorColorLevelDifference * tile.GridLevel.LevelNum);
+      Raylib.DrawTriangleFan([.. corners.Reverse()], 4, ColorConverter.ToRaylibColor(c));
     }
 
     if (_gridRenderer.IncludeWalls)
@@ -33,6 +37,7 @@ public class TileRenderer(GridRendererRaylib gridRenderer)
     if (text.Length > 0)
     {
       Rectangle rect = Rect.GetRectangleFromPoints(corners);
+      // TODO: RaylibExt function to draw text centered?
       Vector2 textSize = Raylib.MeasureTextEx(Raylib.GetFontDefault(), text,
         _gridRenderer.LayoutSettings.FontSize, _gridRenderer.LayoutSettings.FontSpacing);
       Vector2 textPos = rect.Center - textSize / 2;
@@ -41,7 +46,8 @@ public class TileRenderer(GridRendererRaylib gridRenderer)
         Raylib.GetFontDefault(),
         text,
         textPos,
-        _gridRenderer.LayoutSettings.FontSize, _gridRenderer.LayoutSettings.FontSpacing, theme.Text
+        _gridRenderer.LayoutSettings.FontSize, _gridRenderer.LayoutSettings.FontSpacing,
+        ColorConverter.ToRaylibColor(theme.Text)
       );
     }
   }
@@ -55,7 +61,8 @@ public class TileRenderer(GridRendererRaylib gridRenderer)
     }
 
     // -- Walls
-    for (int i = 0; i < directions.Length; i++) // Go through all four directions
+    // Go through all directions; start with wall between first and second corner
+    for (int i = 0; i < directions.Length; i++) 
     {
       if (!directions[i]) continue;
 
@@ -74,12 +81,13 @@ public class TileRenderer(GridRendererRaylib gridRenderer)
     float unit = _gridRenderer.LayoutSettings.WallThicknessPx;
 
     _innerRectCornerOffsets = [
-      new Vector2(unit),
-      new Vector2(-unit, unit),
-      new Vector2(-unit, -unit),
-      new Vector2(unit, -unit),
+      new Vector2(unit, unit), // top-left
+      new Vector2(-unit, unit), // top-right
+      new Vector2(-unit, -unit), // bottom-right
+      new Vector2(unit, -unit), // bottom-left
     ];
 
+    // Save precalculated offsets
     _innerRectCornerOffsets = _gridRenderer.Transformer.Apply(_innerRectCornerOffsets);
   }
 }

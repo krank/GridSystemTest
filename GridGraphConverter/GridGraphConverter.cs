@@ -16,6 +16,7 @@ public class GridGraphConverter
       {
         for (int x = 0; x < grid.Width; x++)
         {
+          // Wrap each grid tile in a vertex
           graph.Vertices.Add(new(level.Get(x, y)));
         }
       }
@@ -35,9 +36,10 @@ public class GridGraphConverter
           Vertex<GridTile> thisVertex = graph.Vertices[index];
           GridTile tile = thisVertex.Value;
 
-          foreach ((int x, int y) offset in GridLevel.Offsets)
+          // Go through all potential neighbors (8 directions)
+          foreach ((int x, int y) offset in GridLevel.NeighborOffsets)
           {
-            // Make sure there's no blocking walls
+            // Make sure there's no blocking walls in either (any) direction
             if (level.IsBlockedInDirection(tile, offset)) continue;
 
             // Find the target vertex
@@ -56,10 +58,11 @@ public class GridGraphConverter
           {
             int targetIndex = index - floorSize; // straight below
             Vertex<GridTile> vertexBelow = graph.Vertices[targetIndex];
-            graph.AddEdge(thisVertex, vertexBelow, 0);
-            graph.AddEdge(vertexBelow, thisVertex, 50);
+            // Down-edge
+            graph.AddEdge(thisVertex, vertexBelow, vertexBelow.Value.GridLevel.CostDownTo);
+            // Up-edge
+            graph.AddEdge(vertexBelow, thisVertex, thisVertex.Value.GridLevel.CostUpTo);
           }
-
 
           index++;
         }
